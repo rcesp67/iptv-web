@@ -9,19 +9,19 @@ const http = require('http');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const PAGE_USER = process.env.PAGE_USER || '';
-const PAGE_PASS = process.env.PAGE_PASS || '';
-// Up to 5 page logins: PAGE_USER/PAGE_PASS plus optional PAGE_USER2..5 / PAGE_PASS2..5.
+const PAGE_USER = process.env.LOGIN_USER || process.env.PAGE_USER || '';
+const PAGE_PASS = process.env.LOGIN_PASSWORD || process.env.PAGE_PASS || '';
+// Up to 5 page logins: LOGIN_USER/LOGIN_PASSWORD plus optional LOGIN_USER2..5 / LOGIN_PASSWORD2..5.
 // They are all just keys to the same door — everyone sees the same channels.
 const PAGE_USERS = [{ user: PAGE_USER, pass: PAGE_PASS }];
 for (let i = 2; i <= 5; i++) {
-  const u = process.env['PAGE_USER' + i] || '';
-  const p = process.env['PAGE_PASS' + i] || '';
+  const u = process.env['LOGIN_USER' + i] || process.env['PAGE_USER' + i] || '';
+  const p = process.env['LOGIN_PASSWORD' + i] || process.env['PAGE_PASS' + i] || '';
   if (u && p) PAGE_USERS.push({ user: u, pass: p });
 }
-const XT_SERVER = (process.env.XTREAM_SERVER || '').replace(/\/+$/, '');
-const XT_USER = process.env.XTREAM_USER || '';
-const XT_PASS = process.env.XTREAM_PASS || '';
+const XT_SERVER = (process.env.PROVIDER_ADDRESS || process.env.XTREAM_SERVER || '').replace(/\/+$/, '');
+const XT_USER = process.env.PROVIDER_USER || process.env.XTREAM_USER || '';
+const XT_PASS = process.env.PROVIDER_PASSWORD || process.env.XTREAM_PASS || '';
 const SECRET = process.env.TOKEN_SECRET || (PAGE_PASS + '|' + XT_PASS + '|iptv-gate');
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
