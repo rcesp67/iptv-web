@@ -66,6 +66,8 @@
   .tabs button { border: 0; background: none; color: var(--muted); padding: 7px 16px; border-radius: 999px; font-weight: 700; font-size: 13.5px; }
   .tabs button.active[data-mode="live"] { background: linear-gradient(135deg, #ffd34d, var(--gold-dark)); color: #161207; }
   .tabs button.active[data-mode="movies"] { background: linear-gradient(135deg, #ff8fab, #e5486c); color: #fff; }
+  .tabs button.active[data-mode="series"] { background: linear-gradient(135deg, #b98cff, #7c4dff); color: #fff; }
+  .tabs button { font-size: 14.5px; padding: 8px 18px; }
   header input[type=search] { flex: 1; min-width: 130px; max-width: 420px; padding: 9px 13px; border-radius: 999px; border: 1px solid var(--line); background: #10131a; color: var(--text); outline: none; }
   header input[type=search]:focus { border-color: var(--gold); }
   header .hbtn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 13px; white-space: nowrap; }
@@ -152,6 +154,7 @@
     <div class="tabs">
       <button id="tabLive" data-mode="live" class="active">Live TV</button>
       <button id="tabMovies" data-mode="movies">Movies</button>
+      <button id="tabSeries" data-mode="series">Series</button>
     </div>
     <input type="search" id="search" placeholder="Search">
     <button class="hbtn" id="reloadBtn" title="Reload">↻ Reload</button>
@@ -165,6 +168,12 @@
       <div id="grid"></div>
       <div id="status">Loading…</div>
       <div id="moreNote"></div>
+      <div id="seriesView" style="display:none">
+        <button id="seriesBack" class="hbtn" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;margin-bottom:12px">← All series</button>
+        <h2 id="seriesTitle" style="margin:0 0 4px;font-size:18px"></h2>
+        <div id="seriesSub" style="color:var(--muted);font-size:12.5px;margin-bottom:12px"></div>
+        <div id="seasonList"></div>
+      </div>
     </section>
   </main>
 </div>
@@ -191,14 +200,16 @@ const PALETTE = ['#e8b73a', '#4da3ff', '#ff6b81', '#51d88a', '#b98cff', '#ff9f43
 
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('iptv_token') || '';
-let mode = 'live';                 // 'live' | 'movies'
+let mode = 'live';                 // 'live' | 'movies' | 'series'
 let liveData = null;               // {categories, channels}
 let vodData = null;                // {categories, items}
+let seriesData = null;             // {categories, items}
 let epg = {};
 let currentGroup = 'fav';
 let groupName = '★ Favorites';
 let favorites = new Set(JSON.parse(localStorage.getItem('iptv_favs') || '[]'));
 let movieFavs = new Set(JSON.parse(localStorage.getItem('iptv_movie_favs') || '[]'));
+let seriesFavs = new Set(JSON.parse(localStorage.getItem('iptv_series_favs') || '[]'));
 let hls = null, mpegtsPlayer = null;
 
 function colorFor(id) {
@@ -209,12 +220,14 @@ function colorFor(id) {
 }
 function data() {
   if (mode === 'live') return liveData ? { categories: liveData.categories, items: liveData.channels } : null;
-  return vodData ? { categories: vodData.categories, items: vodData.items } : null;
+  if (mode === 'movies') return vodData ? { categories: vodData.categories, items: vodData.items } : null;
+  return seriesData ? { categories: seriesData.categories, items: seriesData.items } : null;
 }
-function favSet() { return mode === 'live' ? favorites : movieFavs; }
+function favSet() { return mode === 'live' ? favorites : mode === 'movies' ? movieFavs : seriesFavs; }
 function saveFavs() {
-  localStorage.setItem(mode === 'live' ? 'iptv_favs' : 'iptv_movie_favs', JSON.stringify([...favSet()]));
+  localStorage.setItem(mode === 'live' ? 'iptv_favs' : mode === 'movies' ? 'iptv_movie_favs' : 'iptv_series_favs', JSON.stringify([...favSet()]));
 }
+function noun(one) { return mode === 'live' ? (one ? 'channel' : 'channels') : mode === 'movies' ? (one ? 'movie' : 'movies') : 'series'; }
 
 function api(path, opts) {
   opts = opts || {};
@@ -271,6 +284,8 @@ function setLoading(msg) {
   $('groupSub').textContent = '';
 }
 function loadCurrent() {
+  $('seriesView').style.display = 'none';
+  $('grid').style.display = '';
   if (mode === 'live') {
     if (liveData) { renderGroups(); renderChannels(); return; }
     setLoading('Loading channels…');
@@ -279,7 +294,7 @@ function loadCurrent() {
       liveData = d;
       renderGroups(); renderChannels(); loadEpg();
     }).catch(e => { $('status').textContent = 'Could not load the channels: ' + e.message; });
-  } else {
+  } else if (mode === 'movies') {
     if (vodData) { renderGroups(); renderChannels(); return; }
     setLoading('Loading movies… (the first load can take a little while)');
     api('/api/vod').then(r => r.json()).then(d => {
@@ -287,10 +302,18 @@ function loadCurrent() {
       vodData = d;
       renderGroups(); renderChannels();
     }).catch(e => { $('status').textContent = 'Could not load the movies: ' + e.message; });
+  } else {
+    if (seriesData) { renderGroups(); renderChannels(); return; }
+    setLoading('Loading series… (the first load can take a little while)');
+    api('/api/series').then(r => r.json()).then(d => {
+      if (d.error) throw new Error(d.error);
+      seriesData = d;
+      renderGroups(); renderChannels();
+    }).catch(e => { $('status').textContent = 'Could not load the series: ' + e.message; });
   }
 }
 $('reloadBtn').addEventListener('click', () => {
-  if (mode === 'live') liveData = null; else vodData = null;
+  if (mode === 'live') liveData = null; else if (mode === 'movies') vodData = null; else seriesData = null;
   loadCurrent();
 });
 function setMode(m) {
@@ -298,13 +321,16 @@ function setMode(m) {
   mode = m;
   currentGroup = 'fav';
   groupName = '★ Favorites';
+  document.documentElement.style.setProperty('--accent', '#e8b73a');
   $('tabLive').classList.toggle('active', m === 'live');
   $('tabMovies').classList.toggle('active', m === 'movies');
-  $('search').placeholder = m === 'live' ? 'Search channels' : 'Search movies';
+  $('tabSeries').classList.toggle('active', m === 'series');
+  $('search').placeholder = m === 'live' ? 'Search channels' : m === 'movies' ? 'Search movies' : 'Search series';
   loadCurrent();
 }
 $('tabLive').addEventListener('click', () => setMode('live'));
 $('tabMovies').addEventListener('click', () => setMode('movies'));
+$('tabSeries').addEventListener('click', () => setMode('series'));
 
 /* ---------- groups + grid ---------- */
 function renderGroups() {
@@ -313,7 +339,7 @@ function renderGroups() {
   const counts = {};
   d.items.forEach(c => { counts[c.categoryId] = (counts[c.categoryId] || 0) + 1; });
   const nav = $('groups');
-  let html = '<div class="ghead">' + (mode === 'live' ? 'CHANNEL GROUPS' : 'MOVIE GROUPS') + '</div>';
+  let html = '<div class="ghead">' + (mode === 'live' ? 'CHANNEL GROUPS' : mode === 'movies' ? 'MOVIE GROUPS' : 'SERIES GROUPS') + '</div>';
   const item = (id, name, count) => {
     const col = id === 'fav' ? '#e8b73a' : id === 'all' ? '#f2f4f8' : colorFor(id);
     return '<button data-g="' + esc(id) + '" style="--gc:' + col + '"' + (currentGroup === id ? ' class="active"' : '') + '>' +
@@ -321,7 +347,7 @@ function renderGroups() {
       (count != null ? '<span class="count">' + count + '</span>' : '') + '</button>';
   };
   html += item('fav', '★ Favorites', favSet().size);
-  html += item('all', mode === 'live' ? 'All channels' : 'All movies', d.items.length);
+  html += item('all', mode === 'live' ? 'All channels' : mode === 'movies' ? 'All movies' : 'All series', d.items.length);
   d.categories.forEach(c => { html += item(c.id, c.name, counts[c.id] || 0); });
   nav.innerHTML = html;
   nav.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -358,9 +384,9 @@ function renderChannels() {
   if (q) list = list.filter(c => c.name.toLowerCase().includes(q));
 
   $('groupTitle').textContent = q ? 'Search results' : groupName;
-  $('groupSub').textContent = list.length + (mode === 'live' ? (list.length === 1 ? ' channel' : ' channels') : (list.length === 1 ? ' movie' : ' movies'));
+  $('groupSub').textContent = list.length + ' ' + noun(list.length === 1);
   $('status').style.display = list.length ? 'none' : 'block';
-  if (!list.length) $('status').textContent = currentGroup === 'fav' && !q ? 'No favorites yet — tap the ★ on any ' + (mode === 'live' ? 'channel' : 'movie') + ' to save it here.' : 'Nothing here.';
+  if (!list.length) $('status').textContent = currentGroup === 'fav' && !q ? 'No favorites yet — tap the ★ on any ' + noun(true) + ' to save it here.' : 'Nothing here.';
 
   const shown = list.slice(0, PAGE_CAP);
   $('moreNote').textContent = list.length > PAGE_CAP ? 'Showing the first ' + PAGE_CAP + ' — use search or pick a group to narrow it down.' : '';
@@ -369,11 +395,11 @@ function renderChannels() {
   grid.innerHTML = shown.map(c => {
     const initials = esc(c.name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'TV');
     const img = c.logo
-      ? '<img loading="lazy" class="' + (mode === 'movies' ? 'poster' : '') + '" src="' + esc(c.logo) + '" alt="" onerror="this.outerHTML=\'<span class=&quot;nologo&quot;>' + initials + '</span>\'">'
+      ? '<img loading="lazy" class="' + (mode === 'live' ? '' : 'poster') + '" src="' + esc(c.logo) + '" alt="" onerror="this.outerHTML=\'<span class=&quot;nologo&quot;>' + initials + '</span>\'">'
       : '<span class="nologo">' + initials + '</span>';
     const sub = mode === 'live'
       ? '<div class="now">' + nowNextHtml(c.epgId) + '</div>'
-      : '<div class="meta2">' + (c.year ? '<span>' + esc(c.year) + '</span>' : '') + (c.rating ? '<span class="rate">★ ' + esc(c.rating) + '</span>' : '') + '<span>' + esc((c.ext || '').toUpperCase()) + '</span></div>';
+      : '<div class="meta2">' + (c.year ? '<span>' + esc(c.year) + '</span>' : '') + (c.rating ? '<span class="rate">★ ' + esc(c.rating) + '</span>' : '') + (mode === 'movies' && c.ext ? '<span>' + esc(c.ext.toUpperCase()) + '</span>' : '') + '</div>';
     return '<div class="card" data-id="' + esc(c.id) + '">' +
       '<div class="thumb">' + img + '</div>' +
       '<button class="star' + (favs.has(c.id) ? ' on' : '') + '" data-star="' + esc(c.id) + '" title="Favorite">★</button>' +
@@ -383,7 +409,11 @@ function renderChannels() {
   const byId = {};
   d.items.forEach(c => { byId[c.id] = c; });
   grid.querySelectorAll('.card').forEach(card => {
-    card.addEventListener('click', () => { const it = byId[card.getAttribute('data-id')]; if (it) playItem(it); });
+    card.addEventListener('click', () => {
+      const it = byId[card.getAttribute('data-id')];
+      if (!it) return;
+      if (mode === 'series') openSeries(it); else playItem(it);
+    });
   });
   grid.querySelectorAll('[data-star]').forEach(star => {
     star.addEventListener('click', ev => {
@@ -457,23 +487,62 @@ function playTs(url) {
     v.src = url;
   }
 }
-function playItem(c) {
+function playFile(url, title, ext) {
   stopPlayback();
-  $('playerTitle').textContent = c.name;
-  $('playerNow').innerHTML = mode === 'live' ? nowNextHtml(c.epgId) : '';
+  $('playerTitle').textContent = title;
+  $('playerNow').innerHTML = '';
   $('playerView').style.display = 'flex';
   const v = $('video');
-  if (mode === 'movies') {
-    // A movie is a single file played straight from the provider.
-    v.src = c.url;
-    const p = v.play();
-    if (p && p.catch) p.catch(() => { });
-    v.addEventListener('error', () => {
-      $('playerMsg').textContent = 'This movie is in ' + (c.ext || '').toUpperCase() + ' format, which browsers cannot play. (MP4 movies play fine.)';
-      $('playerMsg').style.display = 'block';
-    }, { once: true });
-    return;
-  }
+  v.src = url;
+  const p = v.play();
+  if (p && p.catch) p.catch(() => { });
+  v.addEventListener('error', () => {
+    $('playerMsg').textContent = 'This file is in ' + (ext || '').toUpperCase() + ' format, which browsers cannot play. (MP4 files play fine.)';
+    $('playerMsg').style.display = 'block';
+  }, { once: true });
+}
+function openSeries(item) {
+  $('grid').style.display = 'none';
+  $('status').style.display = 'none';
+  $('moreNote').textContent = '';
+  $('groupTitle').textContent = '';
+  $('groupSub').textContent = '';
+  $('seriesView').style.display = 'block';
+  $('seriesTitle').textContent = item.name;
+  $('seriesSub').textContent = 'Loading episodes…';
+  $('seasonList').innerHTML = '';
+  $('channelsWrap').scrollTop = 0;
+  api('/api/seriesinfo?id=' + encodeURIComponent(item.id)).then(r => r.json()).then(d => {
+    if (d.error) throw new Error(d.error);
+    const total = (d.seasons || []).reduce((n, s) => n + s.episodes.length, 0);
+    $('seriesSub').textContent = (d.seasons || []).length + ((d.seasons || []).length === 1 ? ' season · ' : ' seasons · ') + total + ' episodes — tap an episode to play';
+    $('seasonList').innerHTML = (d.seasons || []).map(s =>
+      '<h3 style="margin:18px 0 8px;font-size:15px;color:#b98cff">Season ' + s.season + '</h3>' +
+      s.episodes.map(e =>
+        '<button class="epRow" data-url="' + esc(e.url) + '" data-ext="' + esc(e.ext) + '" data-title="' + esc(item.name + ' — ' + e.title) + '" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px;color:var(--text)">' +
+        '<span style="font-weight:800;color:#b98cff;min-width:38px">E' + esc(e.num) + '</span>' +
+        '<span style="flex:1">' + esc(e.title) + '</span>' +
+        '<span style="font-size:11px;color:var(--muted)">' + esc((e.ext || '').toUpperCase()) + '</span></button>'
+      ).join('')
+    ).join('') || '<div style="color:var(--muted)">No episodes listed for this series.</div>';
+    $('seasonList').querySelectorAll('.epRow').forEach(b => b.addEventListener('click', () => {
+      playFile(b.getAttribute('data-url'), b.getAttribute('data-title'), b.getAttribute('data-ext'));
+    }));
+  }).catch(e => { $('seriesSub').textContent = 'Could not load the episodes: ' + e.message; });
+}
+$('seriesBack').addEventListener('click', () => {
+  $('seriesView').style.display = 'none';
+  $('grid').style.display = '';
+  renderChannels();
+});
+
+function playItem(c) {
+  if (mode === 'movies') { playFile(c.url, c.name, c.ext); return; }
+  stopPlayback();
+  $('playerTitle').textContent = c.name;
+  $('playerNow').innerHTML = nowNextHtml(c.epgId);
+  $('playerView').style.display = 'flex';
+  const v = $('video');
   let fellBack = false;
   if (window.Hls && Hls.isSupported()) {
     hls = new Hls({ maxBufferLength: 30 });
