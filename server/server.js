@@ -86,6 +86,90 @@ async function getPlaylist() {
   return playlistCache;
 }
 
+// --- movies (VOD) cache (30 min) ---
+let vodCache = null;
+let vodCacheAt = 0;
+async function getVod() {
+  if (vodCache && Date.now() - vodCacheAt < 30 * 60 * 1000) return vodCache;
+  const creds = 'username=' + encodeURIComponent(XT_USER) + '&password=' + encodeURIComponent(XT_PASS);
+  const catRes = await xtFetch('/player_api.php?' + creds + '&action=get_vod_categories');
+  const categories = await catRes.json();
+  const strRes = await xtFetch('/player_api.php?' + creds + '&action=get_vod_streams');
+  const streams = await strRes.json();
+  if (!Array.isArray(streams)) throw new Error('Provider did not return a movie list (login rejected?)');
+  const items = streams.map(s => {
+    const ext = (s.container_extension || 'mp4').toLowerCase();
+    return {
+      id: String(s.stream_id),
+      name: s.name || '',
+      logo: s.stream_icon || '',
+      categoryId: String(s.category_id || ''),
+      rating: s.rating || '',
+      year: s.year || '',
+      ext: ext,
+      url: XT_SERVER + '/movie/' + encodeURIComponent(XT_USER) + '/' + encodeURIComponent(XT_PASS) + '/' + s.stream_id + '.' + ext
+    };
+  });
+  vodCache = {
+    categories: (Array.isArray(categories) ? categories : []).map(c => ({ id: String(c.category_id), name: c.category_name || '' })),
+    items
+  };
+  vodCacheAt = Date.now();
+  return vodCache;
+}
+
+// --- series list cache (30 min) + per-series episode cache (30 min) ---
+let seriesCache = null;
+let seriesCacheAt = 0;
+const seriesInfoCache = new Map();
+async function getSeries() {
+  if (seriesCache && Date.now() - seriesCacheAt < 30 * 60 * 1000) return seriesCache;
+  const creds = 'username=' + encodeURIComponent(XT_USER) + '&password=' + encodeURIComponent(XT_PASS);
+  const catRes = await xtFetch('/player_api.php?' + creds + '&action=get_series_categories');
+  const categories = await catRes.json();
+  const strRes = await xtFetch('/player_api.php?' + creds + '&action=get_series');
+  const list = await strRes.json();
+  if (!Array.isArray(list)) throw new Error('Provider did not return a series list (login rejected?)');
+  seriesCache = {
+    categories: (Array.isArray(categories) ? categories : []).map(c => ({ id: String(c.category_id), name: c.category_name || '' })),
+    items: list.map(s => ({
+      id: String(s.series_id),
+      name: s.name || '',
+      logo: s.cover || '',
+      categoryId: String(s.category_id || ''),
+      rating: s.rating || '',
+      year: (s.releaseDate || '').slice(0, 4)
+    }))
+  };
+  seriesCacheAt = Date.now();
+  return seriesCache;
+}
+async function getSeriesInfo(id) {
+  const hit = seriesInfoCache.get(id);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.data;
+  const creds = 'username=' + encodeURIComponent(XT_USER) + '&password=' + encodeURIComponent(XT_PASS);
+  const res = await xtFetch('/player_api.php?' + creds + '&action=get_series_info&series_id=' + encodeURIComponent(id));
+  const data = await res.json();
+  const seasons = [];
+  const eps = (data && data.episodes) || {};
+  Object.keys(eps).sort((a, b) => Number(a) - Number(b)).forEach(seasonNum => {
+    const episodes = (eps[seasonNum] || []).map(e => {
+      const ext = (e.container_extension || 'mp4').toLowerCase();
+      return {
+        id: String(e.id),
+        title: e.title || ('Episode ' + e.episode_num),
+        num: e.episode_num || '',
+        ext: ext,
+        url: XT_SERVER + '/series/' + encodeURIComponent(XT_USER) + '/' + encodeURIComponent(XT_PASS) + '/' + e.id + '.' + ext
+      };
+    });
+    if (episodes.length) seasons.push({ season: Number(seasonNum), episodes });
+  });
+  const out = { seasons };
+  seriesInfoCache.set(id, { at: Date.now(), data: out });
+  return out;
+}
+
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
@@ -133,6 +217,21 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/playlist') {
       const pl = await getPlaylist();
       sendJson(res, 200, pl);
+      return;
+    }
+    if (url.pathname === '/api/vod') {
+      const vod = await getVod();
+      sendJson(res, 200, vod);
+      return;
+    }
+    if (url.pathname === '/api/series') {
+      const series = await getSeries();
+      sendJson(res, 200, series);
+      return;
+    }
+    if (url.pathname === '/api/seriesinfo') {
+      const info = await getSeriesInfo(url.searchParams.get('id') || '');
+      sendJson(res, 200, info);
       return;
     }
     if (url.pathname === '/api/epg') {
