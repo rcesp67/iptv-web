@@ -5,57 +5,164 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IPTV Player</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #0e1013;
+    --panel: #171a21;
+    --panel2: #1e222c;
+    --line: #262b36;
+    --text: #eceef2;
+    --muted: #9aa3b2;
+    --gold: #e8b73a;
+    --gold-dark: #c9992a;
+    --radius: 14px;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #101216; color: #e8eaed; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
   button { font: inherit; cursor: pointer; }
   input { font: inherit; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2c313d; border-radius: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
 
-  /* login */
-  #loginView { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .loginBox { width: 100%; max-width: 340px; background: #1a1d23; border: 1px solid #2b2f38; border-radius: 14px; padding: 24px; }
-  .loginBox h1 { font-size: 20px; margin: 0 0 4px; }
-  .loginBox p { color: #9aa0a6; font-size: 13px; margin: 0 0 16px; }
-  .loginBox label { display: block; font-size: 13px; color: #9aa0a6; margin: 12px 0 4px; }
-  .loginBox input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2b2f38; background: #101216; color: #e8eaed; }
-  .loginBox button { width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px; background: #e8b73a; color: #111; font-weight: 600; }
+  .logoMark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 9px; flex: none;
+    background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+    color: #161207; font-size: 14px; font-weight: 900;
+    box-shadow: 0 2px 10px rgba(232,183,58,.35);
+  }
+
+  /* ---------- login ---------- */
+  #loginView {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+    background:
+      radial-gradient(600px 300px at 20% 0%, rgba(232,183,58,.10), transparent 60%),
+      radial-gradient(700px 400px at 90% 100%, rgba(70,90,180,.12), transparent 60%),
+      var(--bg);
+  }
+  .loginBox {
+    width: 100%; max-width: 350px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 18px; padding: 26px 24px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  .loginBox .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .loginBox h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .loginBox p { color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+  .loginBox label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 5px; text-transform: uppercase; letter-spacing: .6px; }
+  .loginBox input {
+    width: 100%; padding: 11px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: #10131a; color: var(--text); outline: none;
+  }
+  .loginBox input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232,183,58,.18); }
+  .loginBox button[type=submit] {
+    width: 100%; margin-top: 20px; padding: 12px; border: 0; border-radius: 10px;
+    background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #161207; font-weight: 700;
+  }
   #loginError { color: #f28b82; font-size: 13px; min-height: 18px; margin-top: 10px; }
 
-  /* app layout */
+  /* ---------- app frame ---------- */
   #appView { display: none; height: 100vh; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1a1d23; border-bottom: 1px solid #2b2f38; }
-  header .title { font-weight: 700; }
-  header input[type=search] { flex: 1; max-width: 420px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2b2f38; background: #101216; color: #e8eaed; }
-  header button { background: #2b2f38; color: #e8eaed; border: 0; border-radius: 8px; padding: 8px 12px; }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    background: rgba(23,26,33,.92); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px);
+  }
+  header .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: .2px; white-space: nowrap; }
+  header input[type=search] {
+    flex: 1; max-width: 440px; padding: 9px 13px; border-radius: 999px;
+    border: 1px solid var(--line); background: #10131a; color: var(--text); outline: none;
+  }
+  header input[type=search]:focus { border-color: var(--gold); }
+  header .hbtn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; white-space: nowrap;
+  }
+  header .hbtn:hover { border-color: var(--gold); color: var(--gold); }
   main { flex: 1; display: flex; min-height: 0; }
-  #groups { width: 210px; overflow-y: auto; background: #15171c; border-right: 1px solid #2b2f38; padding: 8px; }
-  #groups button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #e8eaed; padding: 9px 10px; border-radius: 8px; font-size: 14px; }
-  #groups button.active { background: #2b2f38; }
-  #channels { flex: 1; overflow-y: auto; padding: 8px; }
-  .chan { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #1a1d23; border: 1px solid #23262e; color: #e8eaed; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
-  .chan img { width: 44px; height: 30px; object-fit: contain; background: #000; border-radius: 4px; flex: none; }
-  .chan .meta { flex: 1; min-width: 0; }
-  .chan .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chan .now { font-size: 12px; color: #9aa0a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chan .star { background: none; border: 0; font-size: 17px; color: #5f6368; padding: 4px; flex: none; }
-  .chan .star.on { color: #e8b73a; }
-  #status { padding: 14px; color: #9aa0a6; font-size: 14px; }
 
-  /* player overlay */
+  /* ---------- groups rail ---------- */
+  #groups {
+    width: 232px; flex: none; overflow-y: auto; padding: 12px 10px;
+    background: #12151b; border-right: 1px solid var(--line);
+  }
+  #groups .ghead { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: var(--muted); padding: 4px 10px 8px; }
+  #groups button {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    background: none; border: 0; color: var(--text); padding: 9px 10px;
+    border-radius: 10px; font-size: 13.5px; margin-bottom: 2px;
+  }
+  #groups button:hover { background: var(--panel2); }
+  #groups button.active { background: linear-gradient(135deg, rgba(232,183,58,.22), rgba(232,183,58,.10)); color: var(--gold); font-weight: 600; }
+  #groups .gname { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #groups .count {
+    font-size: 11px; color: var(--muted); background: rgba(255,255,255,.06);
+    padding: 1px 7px; border-radius: 999px; flex: none;
+  }
+  #groups button.active .count { color: var(--gold); background: rgba(232,183,58,.15); }
+
+  /* ---------- channel grid ---------- */
+  #channelsWrap { flex: 1; overflow-y: auto; padding: 16px; }
+  #groupTitle { font-size: 17px; font-weight: 700; margin: 0 0 3px; }
+  #groupSub { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+  .card {
+    position: relative; background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden; cursor: pointer; text-align: left; padding: 0;
+    transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  .card:hover { transform: translateY(-2px); border-color: rgba(232,183,58,.55); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+  .card .thumb {
+    height: 86px; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 140% at 50% 0%, #232833, #12151c);
+    border-bottom: 1px solid var(--line); padding: 10px;
+  }
+  .card .thumb img { max-width: 100%; max-height: 62px; object-fit: contain; }
+  .card .thumb .nologo { font-size: 22px; font-weight: 800; color: #3a4152; }
+  .card .body { padding: 9px 11px 11px; }
+  .card .name {
+    font-size: 13px; font-weight: 600; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 34px;
+  }
+  .card .now { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .card .now b { color: var(--gold); font-weight: 600; }
+  .card .star {
+    position: absolute; top: 6px; right: 6px; width: 28px; height: 28px;
+    border-radius: 50%; border: 1px solid var(--line); background: rgba(10,12,16,.72);
+    color: #7c8494; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  .card .star.on { color: var(--gold); border-color: rgba(232,183,58,.6); }
+  #status { padding: 26px 10px; color: var(--muted); font-size: 14px; text-align: center; }
+  #moreNote { color: var(--muted); font-size: 12.5px; text-align: center; padding: 14px 0 4px; }
+
+  /* ---------- player ---------- */
   #playerView { display: none; position: fixed; inset: 0; background: #000; z-index: 10; flex-direction: column; }
-  #playerBar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(20,20,20,.92); }
-  #playerBar button { background: #2b2f38; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; }
-  #playerTitle { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #playerNow { font-size: 12px; color: #9aa0a6; padding: 0 12px 8px; background: rgba(20,20,20,.92); }
+  #playerBar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(18,20,25,.95); }
+  #playerBar button { background: var(--panel2); color: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; }
+  #playerTitle { flex: 1; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playerNow { font-size: 12.5px; color: var(--muted); padding: 0 14px 10px; background: rgba(18,20,25,.95); }
+  #playerNow b { color: var(--gold); font-weight: 600; }
   video { flex: 1; width: 100%; min-height: 0; background: #000; }
-  @media (max-width: 640px) { #groups { width: 140px; } }
+
+  @media (max-width: 680px) {
+    #groups { width: 152px; }
+    #grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px; }
+    #channelsWrap { padding: 11px; }
+    header .brand span.txt { display: none; }
+  }
 </style>
 </head>
 <body>
 
 <div id="loginView">
   <form class="loginBox" id="loginForm">
-    <h1>IPTV Player</h1>
+    <div class="brand"><span class="logoMark">▶</span><h1>IPTV Player</h1></div>
     <p>Sign in to watch.</p>
     <label>Username</label>
     <input id="loginUser" autocomplete="username" required>
@@ -68,14 +175,20 @@
 
 <div id="appView">
   <header>
-    <span class="title">IPTV Player</span>
+    <span class="brand"><span class="logoMark">▶</span><span class="txt">IPTV Player</span></span>
     <input type="search" id="search" placeholder="Search channels">
-    <button id="reloadBtn" title="Reload playlist">↻ Reload</button>
-    <button id="logoutBtn">Log out</button>
+    <button class="hbtn" id="reloadBtn" title="Reload playlist">↻ Reload</button>
+    <button class="hbtn" id="logoutBtn">Log out</button>
   </header>
   <main>
     <nav id="groups"></nav>
-    <section id="channels"><div id="status">Loading channels…</div></section>
+    <section id="channelsWrap">
+      <h2 id="groupTitle"></h2>
+      <div id="groupSub"></div>
+      <div id="grid"></div>
+      <div id="status">Loading channels…</div>
+      <div id="moreNote"></div>
+    </section>
   </main>
 </div>
 
@@ -95,12 +208,14 @@
 // The doorman service (Render, HTTPS). It checks the page login and fetches
 // the playlist; the Xtream login never reaches this page.
 const API = 'https://iptv-gate-qc0v.onrender.com';
+const PAGE_CAP = 600;
 
 const $ = id => document.getElementById(id);
 let token = localStorage.getItem('iptv_token') || '';
 let playlist = null;
 let epg = {};           // epgId -> [{start, stop, title}] sorted
 let currentGroup = 'fav';
+let groupName = '★ Favorites';
 let favorites = new Set(JSON.parse(localStorage.getItem('iptv_favs') || '[]'));
 let hls = null, mpegtsPlayer = null;
 
@@ -112,7 +227,9 @@ function api(path, opts) {
     return r;
   });
 }
-
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
 function show(view) {
   $('loginView').style.display = view === 'login' ? 'flex' : 'none';
   $('appView').style.display = view === 'app' ? 'flex' : 'none';
@@ -133,12 +250,11 @@ $('loginForm').addEventListener('submit', ev => {
     token = data.token;
     localStorage.setItem('iptv_token', token);
     show('app');
-    loadPlaylist(false);
+    loadPlaylist();
   }).catch(e => {
     $('loginError').textContent = 'Could not sign in: ' + e.message;
   }).finally(() => { $('loginBtn').disabled = false; });
 });
-
 function logout() {
   token = '';
   localStorage.removeItem('iptv_token');
@@ -149,8 +265,11 @@ function logout() {
 $('logoutBtn').addEventListener('click', logout);
 
 /* ---------- playlist ---------- */
-function loadPlaylist(force) {
-  $('channels').innerHTML = '<div id="status">Loading channels…</div>';
+function loadPlaylist() {
+  $('status').style.display = 'block';
+  $('status').textContent = 'Loading channels…';
+  $('grid').innerHTML = '';
+  $('moreNote').textContent = '';
   api('/api/playlist').then(r => r.json()).then(data => {
     if (data.error) throw new Error(data.error);
     playlist = data;
@@ -158,27 +277,50 @@ function loadPlaylist(force) {
     renderChannels();
     loadEpg();
   }).catch(e => {
-    $('channels').innerHTML = '<div id="status">Could not load the playlist: ' + e.message + '</div>';
+    $('status').textContent = 'Could not load the playlist: ' + e.message;
   });
 }
-$('reloadBtn').addEventListener('click', () => loadPlaylist(true));
+$('reloadBtn').addEventListener('click', loadPlaylist);
 
+function groupCounts() {
+  const counts = {};
+  playlist.channels.forEach(c => { counts[c.categoryId] = (counts[c.categoryId] || 0) + 1; });
+  return counts;
+}
 function renderGroups() {
   const nav = $('groups');
-  nav.innerHTML = '';
-  const mk = (id, name) => {
-    const b = document.createElement('button');
-    b.textContent = name;
-    if (currentGroup === id) b.className = 'active';
-    b.addEventListener('click', () => { currentGroup = id; renderGroups(); renderChannels(); });
-    nav.appendChild(b);
-  };
-  mk('fav', '★ Favorites');
-  mk('all', 'All channels');
-  playlist.categories.forEach(c => mk(c.id, c.name));
+  const counts = groupCounts();
+  let html = '<div class="ghead">GROUPS</div>';
+  const item = (id, name, count) =>
+    '<button data-g="' + esc(id) + '"' + (currentGroup === id ? ' class="active"' : '') + '>' +
+    '<span class="gname">' + esc(name) + '</span>' +
+    (count != null ? '<span class="count">' + count + '</span>' : '') + '</button>';
+  html += item('fav', '★ Favorites', favorites.size);
+  html += item('all', 'All channels', playlist.channels.length);
+  playlist.categories.forEach(c => { html += item(c.id, c.name, counts[c.id] || 0); });
+  nav.innerHTML = html;
+  nav.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    currentGroup = b.getAttribute('data-g');
+    groupName = b.querySelector('.gname').textContent;
+    renderGroups();
+    renderChannels();
+    $('channelsWrap').scrollTop = 0;
+  }));
 }
 
-function nowNext(epgId) {
+function nowNextHtml(epgId) {
+  const list = epg[epgId];
+  if (!list) return '';
+  const now = Date.now();
+  for (let i = 0; i < list.length; i++) {
+    if (now >= list[i].start && now < list[i].stop) {
+      const nxt = list[i + 1];
+      return '<b>Now:</b> ' + esc(list[i].title) + (nxt ? ' · <b>Next:</b> ' + esc(nxt.title) : '');
+    }
+  }
+  return '';
+}
+function nowNextText(epgId) {
   const list = epg[epgId];
   if (!list) return '';
   const now = Date.now();
@@ -192,51 +334,51 @@ function nowNext(epgId) {
 }
 
 function renderChannels() {
+  if (!playlist) return;
   const q = $('search').value.trim().toLowerCase();
-  const box = $('channels');
-  box.innerHTML = '';
   let list = playlist.channels;
   if (currentGroup === 'fav') list = list.filter(c => favorites.has(c.id));
   else if (currentGroup !== 'all') list = list.filter(c => c.categoryId === currentGroup);
   if (q) list = list.filter(c => c.name.toLowerCase().includes(q));
-  if (!list.length) { box.innerHTML = '<div id="status">No channels here.</div>'; return; }
-  const frag = document.createDocumentFragment();
-  list.slice(0, 800).forEach(c => {
-    const row = document.createElement('div');
-    row.className = 'chan';
-    const img = document.createElement('img');
-    img.loading = 'lazy';
-    img.alt = '';
-    if (c.logo) img.src = c.logo;
-    img.onerror = () => { img.style.visibility = 'hidden'; };
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    const nm = document.createElement('div');
-    nm.className = 'name'; nm.textContent = c.name;
-    const nw = document.createElement('div');
-    nw.className = 'now'; nw.textContent = nowNext(c.epgId);
-    meta.appendChild(nm); meta.appendChild(nw);
-    const star = document.createElement('button');
-    star.className = 'star' + (favorites.has(c.id) ? ' on' : '');
-    star.textContent = '★';
-    star.title = 'Favorite';
+
+  $('groupTitle').textContent = q ? 'Search results' : groupName;
+  $('groupSub').textContent = list.length + (list.length === 1 ? ' channel' : ' channels');
+  $('status').style.display = list.length ? 'none' : 'block';
+  if (!list.length) $('status').textContent = currentGroup === 'fav' && !q ? 'No favorites yet — tap the ★ on any channel to save it here.' : 'No channels here.';
+
+  const shown = list.slice(0, PAGE_CAP);
+  $('moreNote').textContent = list.length > PAGE_CAP ? 'Showing the first ' + PAGE_CAP + ' — use search or pick a group to narrow it down.' : '';
+
+  const grid = $('grid');
+  grid.innerHTML = shown.map(c => {
+    const initials = esc(c.name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'TV');
+    return '<div class="card" data-id="' + esc(c.id) + '">' +
+      '<div class="thumb">' + (c.logo ? '<img loading="lazy" src="' + esc(c.logo) + '" alt="" onerror="this.outerHTML=\'<span class=&quot;nologo&quot;>' + initials + '</span>\'">' : '<span class="nologo">' + initials + '</span>') + '</div>' +
+      '<button class="star' + (favorites.has(c.id) ? ' on' : '') + '" data-star="' + esc(c.id) + '" title="Favorite">★</button>' +
+      '<div class="body"><div class="name">' + esc(c.name) + '</div>' +
+      '<div class="now">' + nowNextHtml(c.epgId) + '</div></div></div>';
+  }).join('');
+
+  const byId = {};
+  playlist.channels.forEach(c => { byId[c.id] = c; });
+  grid.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('click', () => play(byId[card.getAttribute('data-id')]));
+  });
+  grid.querySelectorAll('[data-star]').forEach(star => {
     star.addEventListener('click', ev => {
       ev.stopPropagation();
-      if (favorites.has(c.id)) favorites.delete(c.id); else favorites.add(c.id);
+      const id = star.getAttribute('data-star');
+      if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
       localStorage.setItem('iptv_favs', JSON.stringify([...favorites]));
+      renderGroups();
       renderChannels();
     });
-    row.appendChild(img); row.appendChild(meta); row.appendChild(star);
-    row.addEventListener('click', () => play(c));
-    frag.appendChild(row);
   });
-  box.appendChild(frag);
 }
 $('search').addEventListener('input', renderChannels);
 
 /* ---------- EPG ---------- */
 function parseXmltvTime(s) {
-  // "20261217120000 +0000"
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/.exec(s || '');
   if (!m) return 0;
   const iso = m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + (m[7] ? m[7].slice(0, 3) + ':' + m[7].slice(3) : 'Z');
@@ -293,9 +435,10 @@ function playTs(url) {
   }
 }
 function play(c) {
+  if (!c) return;
   stopPlayback();
   $('playerTitle').textContent = c.name;
-  $('playerNow').textContent = nowNext(c.epgId);
+  $('playerNow').innerHTML = nowNextHtml(c.epgId);
   $('playerView').style.display = 'flex';
   const v = $('video');
   let fellBack = false;
@@ -308,7 +451,7 @@ function play(c) {
       if (data && data.fatal && !fellBack) { fellBack = true; stopPlayback(); playTs(c.urlTs); }
     });
   } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.src = c.urlM3u8; // Safari plays HLS natively
+    v.src = c.urlM3u8;
     v.addEventListener('error', () => { if (!fellBack) { fellBack = true; playTs(c.urlTs); } }, { once: true });
   } else {
     playTs(c.urlTs);
@@ -317,7 +460,7 @@ function play(c) {
 $('backBtn').addEventListener('click', () => { stopPlayback(); $('playerView').style.display = 'none'; });
 
 /* ---------- boot ---------- */
-if (token) { show('app'); loadPlaylist(false); } else { show('login'); }
+if (token) { show('app'); loadPlaylist(); } else { show('login'); }
 </script>
 </body>
 </html>
