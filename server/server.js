@@ -94,7 +94,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { sendJson(res, 204, {}); return; }
 
   if (url.pathname === '/' || url.pathname === '/health') {
-    sendJson(res, 200, { ok: true, configured: configured() });
+    sendJson(res, 200, { ok: true, configured: !!configured() });
     return;
   }
 
