@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPTV Player</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #101216; color: #e8eaed; }
+  button { font: inherit; cursor: pointer; }
+  input { font: inherit; }
+
+  /* login */
+  #loginView { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .loginBox { width: 100%; max-width: 340px; background: #1a1d23; border: 1px solid #2b2f38; border-radius: 14px; padding: 24px; }
+  .loginBox h1 { font-size: 20px; margin: 0 0 4px; }
+  .loginBox p { color: #9aa0a6; font-size: 13px; margin: 0 0 16px; }
+  .loginBox label { display: block; font-size: 13px; color: #9aa0a6; margin: 12px 0 4px; }
+  .loginBox input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2b2f38; background: #101216; color: #e8eaed; }
+  .loginBox button { width: 100%; margin-top: 18px; padding: 11px; border: 0; border-radius: 8px; background: #e8b73a; color: #111; font-weight: 600; }
+  #loginError { color: #f28b82; font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* app layout */
+  #appView { display: none; height: 100vh; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1a1d23; border-bottom: 1px solid #2b2f38; }
+  header .title { font-weight: 700; }
+  header input[type=search] { flex: 1; max-width: 420px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2b2f38; background: #101216; color: #e8eaed; }
+  header button { background: #2b2f38; color: #e8eaed; border: 0; border-radius: 8px; padding: 8px 12px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #groups { width: 210px; overflow-y: auto; background: #15171c; border-right: 1px solid #2b2f38; padding: 8px; }
+  #groups button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #e8eaed; padding: 9px 10px; border-radius: 8px; font-size: 14px; }
+  #groups button.active { background: #2b2f38; }
+  #channels { flex: 1; overflow-y: auto; padding: 8px; }
+  .chan { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #1a1d23; border: 1px solid #23262e; color: #e8eaed; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .chan img { width: 44px; height: 30px; object-fit: contain; background: #000; border-radius: 4px; flex: none; }
+  .chan .meta { flex: 1; min-width: 0; }
+  .chan .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chan .now { font-size: 12px; color: #9aa0a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chan .star { background: none; border: 0; font-size: 17px; color: #5f6368; padding: 4px; flex: none; }
+  .chan .star.on { color: #e8b73a; }
+  #status { padding: 14px; color: #9aa0a6; font-size: 14px; }
+
+  /* player overlay */
+  #playerView { display: none; position: fixed; inset: 0; background: #000; z-index: 10; flex-direction: column; }
+  #playerBar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(20,20,20,.92); }
+  #playerBar button { background: #2b2f38; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; }
+  #playerTitle { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playerNow { font-size: 12px; color: #9aa0a6; padding: 0 12px 8px; background: rgba(20,20,20,.92); }
+  video { flex: 1; width: 100%; min-height: 0; background: #000; }
+  @media (max-width: 640px) { #groups { width: 140px; } }
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <form class="loginBox" id="loginForm">
+    <h1>IPTV Player</h1>
+    <p>Sign in to watch.</p>
+    <label>Username</label>
+    <input id="loginUser" autocomplete="username" required>
+    <label>Password</label>
+    <input id="loginPass" type="password" autocomplete="current-password" required>
+    <div id="loginError"></div>
+    <button type="submit" id="loginBtn">Sign in</button>
+  </form>
+</div>
+
+<div id="appView">
+  <header>
+    <span class="title">IPTV Player</span>
+    <input type="search" id="search" placeholder="Search channels">
+    <button id="reloadBtn" title="Reload playlist">↻ Reload</button>
+    <button id="logoutBtn">Log out</button>
+  </header>
+  <main>
+    <nav id="groups"></nav>
+    <section id="channels"><div id="status">Loading channels…</div></section>
+  </main>
+</div>
+
+<div id="playerView">
+  <div id="playerBar">
+    <button id="backBtn">← Back</button>
+    <span id="playerTitle"></span>
+  </div>
+  <div id="playerNow"></div>
+  <video id="video" controls autoplay playsinline></video>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js"></script>
+<script>
+'use strict';
+// The doorman service (Render, HTTPS). It checks the page login and fetches
+// the playlist; the Xtream login never reaches this page.
+const API = 'https://iptv-gate.onrender.com';
+
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('iptv_token') || '';
+let playlist = null;
+let epg = {};           // epgId -> [{start, stop, title}] sorted
+let currentGroup = 'fav';
+let favorites = new Set(JSON.parse(localStorage.getItem('iptv_favs') || '[]'));
+let hls = null, mpegtsPlayer = null;
+
+function api(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({}, opts.headers, token ? { 'Authorization': 'Bearer ' + token } : {});
+  return fetch(API + path, opts).then(r => {
+    if (r.status === 401 && token) { logout(); throw new Error('Session expired — sign in again.'); }
+    return r;
+  });
+}
+
+function show(view) {
+  $('loginView').style.display = view === 'login' ? 'flex' : 'none';
+  $('appView').style.display = view === 'app' ? 'flex' : 'none';
+}
+
+/* ---------- login ---------- */
+$('loginForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  $('loginError').textContent = '';
+  $('loginBtn').disabled = true;
+  fetch(API + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user: $('loginUser').value.trim(), pass: $('loginPass').value })
+  }).then(async r => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+    token = data.token;
+    localStorage.setItem('iptv_token', token);
+    show('app');
+    loadPlaylist(false);
+  }).catch(e => {
+    $('loginError').textContent = 'Could not sign in: ' + e.message;
+  }).finally(() => { $('loginBtn').disabled = false; });
+});
+
+function logout() {
+  token = '';
+  localStorage.removeItem('iptv_token');
+  stopPlayback();
+  $('playerView').style.display = 'none';
+  show('login');
+}
+$('logoutBtn').addEventListener('click', logout);
+
+/* ---------- playlist ---------- */
+function loadPlaylist(force) {
+  $('channels').innerHTML = '<div id="status">Loading channels…</div>';
+  api('/api/playlist').then(r => r.json()).then(data => {
+    if (data.error) throw new Error(data.error);
+    playlist = data;
+    renderGroups();
+    renderChannels();
+    loadEpg();
+  }).catch(e => {
+    $('channels').innerHTML = '<div id="status">Could not load the playlist: ' + e.message + '</div>';
+  });
+}
+$('reloadBtn').addEventListener('click', () => loadPlaylist(true));
+
+function renderGroups() {
+  const nav = $('groups');
+  nav.innerHTML = '';
+  const mk = (id, name) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    if (currentGroup === id) b.className = 'active';
+    b.addEventListener('click', () => { currentGroup = id; renderGroups(); renderChannels(); });
+    nav.appendChild(b);
+  };
+  mk('fav', '★ Favorites');
+  mk('all', 'All channels');
+  playlist.categories.forEach(c => mk(c.id, c.name));
+}
+
+function nowNext(epgId) {
+  const list = epg[epgId];
+  if (!list) return '';
+  const now = Date.now();
+  for (let i = 0; i < list.length; i++) {
+    if (now >= list[i].start && now < list[i].stop) {
+      const nxt = list[i + 1];
+      return 'Now: ' + list[i].title + (nxt ? '  ·  Next: ' + nxt.title : '');
+    }
+  }
+  return '';
+}
+
+function renderChannels() {
+  const q = $('search').value.trim().toLowerCase();
+  const box = $('channels');
+  box.innerHTML = '';
+  let list = playlist.channels;
+  if (currentGroup === 'fav') list = list.filter(c => favorites.has(c.id));
+  else if (currentGroup !== 'all') list = list.filter(c => c.categoryId === currentGroup);
+  if (q) list = list.filter(c => c.name.toLowerCase().includes(q));
+  if (!list.length) { box.innerHTML = '<div id="status">No channels here.</div>'; return; }
+  const frag = document.createDocumentFragment();
+  list.slice(0, 800).forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'chan';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    if (c.logo) img.src = c.logo;
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const nm = document.createElement('div');
+    nm.className = 'name'; nm.textContent = c.name;
+    const nw = document.createElement('div');
+    nw.className = 'now'; nw.textContent = nowNext(c.epgId);
+    meta.appendChild(nm); meta.appendChild(nw);
+    const star = document.createElement('button');
+    star.className = 'star' + (favorites.has(c.id) ? ' on' : '');
+    star.textContent = '★';
+    star.title = 'Favorite';
+    star.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (favorites.has(c.id)) favorites.delete(c.id); else favorites.add(c.id);
+      localStorage.setItem('iptv_favs', JSON.stringify([...favorites]));
+      renderChannels();
+    });
+    row.appendChild(img); row.appendChild(meta); row.appendChild(star);
+    row.addEventListener('click', () => play(c));
+    frag.appendChild(row);
+  });
+  box.appendChild(frag);
+}
+$('search').addEventListener('input', renderChannels);
+
+/* ---------- EPG ---------- */
+function parseXmltvTime(s) {
+  // "20261217120000 +0000"
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/.exec(s || '');
+  if (!m) return 0;
+  const iso = m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + (m[7] ? m[7].slice(0, 3) + ':' + m[7].slice(3) : 'Z');
+  return Date.parse(iso) || 0;
+}
+function loadEpg() {
+  const cached = localStorage.getItem('iptv_epg');
+  const cachedAt = Number(localStorage.getItem('iptv_epg_at') || 0);
+  if (cached && Date.now() - cachedAt < 3600 * 1000) {
+    try { epg = JSON.parse(cached); renderChannels(); return; } catch { /* refetch */ }
+  }
+  api('/api/epg').then(r => r.text()).then(xml => {
+    const ids = new Set(playlist.channels.map(c => c.epgId).filter(Boolean));
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    const out = {};
+    const now = Date.now();
+    doc.querySelectorAll('programme').forEach(p => {
+      const ch = p.getAttribute('channel');
+      if (!ids.has(ch)) return;
+      const start = parseXmltvTime(p.getAttribute('start'));
+      const stop = parseXmltvTime(p.getAttribute('stop'));
+      if (stop < now - 3600 * 1000 || start > now + 12 * 3600 * 1000) return;
+      const titleEl = p.querySelector('title');
+      (out[ch] = out[ch] || []).push({ start, stop, title: titleEl ? titleEl.textContent : '' });
+    });
+    Object.values(out).forEach(l => l.sort((a, b) => a.start - b.start));
+    epg = out;
+    try {
+      localStorage.setItem('iptv_epg', JSON.stringify(out));
+      localStorage.setItem('iptv_epg_at', String(Date.now()));
+    } catch { /* storage full — EPG just won't cache */ }
+    renderChannels();
+  }).catch(() => { /* EPG is optional */ });
+}
+
+/* ---------- playback (direct from the provider — nothing proxies video) ---------- */
+function stopPlayback() {
+  const v = $('video');
+  if (hls) { try { hls.destroy(); } catch { } hls = null; }
+  if (mpegtsPlayer) { try { mpegtsPlayer.destroy(); } catch { } mpegtsPlayer = null; }
+  v.removeAttribute('src');
+  v.load();
+}
+function playTs(url) {
+  const v = $('video');
+  if (window.mpegts && mpegts.isSupported()) {
+    mpegtsPlayer = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: url });
+    mpegtsPlayer.attachMediaElement(v);
+    mpegtsPlayer.load();
+    const p = mpegtsPlayer.play();
+    if (p && p.catch) p.catch(() => { });
+  } else {
+    v.src = url;
+  }
+}
+function play(c) {
+  stopPlayback();
+  $('playerTitle').textContent = c.name;
+  $('playerNow').textContent = nowNext(c.epgId);
+  $('playerView').style.display = 'flex';
+  const v = $('video');
+  let fellBack = false;
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({ maxBufferLength: 30 });
+    hls.loadSource(c.urlM3u8);
+    hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { const p = v.play(); if (p && p.catch) p.catch(() => { }); });
+    hls.on(Hls.Events.ERROR, (ev, data) => {
+      if (data && data.fatal && !fellBack) { fellBack = true; stopPlayback(); playTs(c.urlTs); }
+    });
+  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    v.src = c.urlM3u8; // Safari plays HLS natively
+    v.addEventListener('error', () => { if (!fellBack) { fellBack = true; playTs(c.urlTs); } }, { once: true });
+  } else {
+    playTs(c.urlTs);
+  }
+}
+$('backBtn').addEventListener('click', () => { stopPlayback(); $('playerView').style.display = 'none'; });
+
+/* ---------- boot ---------- */
+if (token) { show('app'); loadPlaylist(false); } else { show('login'); }
+</script>
+</body>
+</html>
