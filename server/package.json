@@ -1,0 +1,1 @@
+{"description":"Login gate + playlist fetcher for the IPTV web player. Holds the Xtream login server-side; never touches video.","engines":{"node":">=18"},"main":"server.js","name":"iptv-gate","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
