@@ -112,6 +112,8 @@
   .card .meta2 .rate { color: #ffd34d; font-weight: 700; }
   .card .star { position: absolute; top: 8px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: rgba(10,12,16,.75); color: #7c8494; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; z-index: 2; }
   .card .star.on { color: var(--gold); border-color: rgba(232,183,58,.65); }
+  #mp4Toggle { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; }
+  #mp4Toggle.on { background: linear-gradient(135deg, #ff8fab, #e5486c); color: #fff; border-color: transparent; }
   #status { padding: 26px 10px; color: var(--muted); font-size: 14px; text-align: center; }
   #moreNote { color: var(--muted); font-size: 12.5px; text-align: center; padding: 14px 0 4px; }
 
@@ -123,6 +125,10 @@
   #playerNow { font-size: 12.5px; color: var(--muted); padding: 0 14px 10px; background: rgba(18,20,25,.95); }
   #playerNow b { color: var(--gold); font-weight: 700; }
   #playerMsg { display: none; margin: 0 14px 10px; padding: 10px 12px; border-radius: 10px; background: #2a1a1a; border: 1px solid #5a2b2b; color: #ffb4ab; font-size: 13px; }
+  #vlcBar { display: none; margin: 0 14px 10px; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #vlcBtn { background: linear-gradient(135deg, #ffb54d, #f07d1a); color: #1c1206; font-weight: 800; border: 0; border-radius: 999px; padding: 10px 18px; font-size: 14px; }
+  #vlcCopy { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; font-size: 13px; }
+  #vlcHint { font-size: 12.5px; color: var(--muted); flex: 1; min-width: 180px; }
   video { flex: 1; width: 100%; min-height: 0; background: #000; }
 
   @media (max-width: 680px) {
@@ -165,6 +171,7 @@
     <section id="channelsWrap">
       <h2 id="groupTitle"></h2>
       <div id="groupSub"></div>
+      <div id="filterBar" style="display:none;margin-bottom:12px"><button id="mp4Toggle" title="Browsers can only play MP4 movies">Playable only (MP4)</button></div>
       <div id="grid"></div>
       <div id="status">Loading…</div>
       <div id="moreNote"></div>
@@ -185,6 +192,11 @@
   </div>
   <div id="playerNow"></div>
   <div id="playerMsg"></div>
+  <div id="vlcBar">
+    <button id="vlcBtn">▶ Play in VLC</button>
+    <button id="vlcCopy">Copy link</button>
+    <span id="vlcHint"></span>
+  </div>
   <video id="video" controls autoplay playsinline></video>
 </div>
 
@@ -210,6 +222,7 @@ let groupName = '★ Favorites';
 let favorites = new Set(JSON.parse(localStorage.getItem('iptv_favs') || '[]'));
 let movieFavs = new Set(JSON.parse(localStorage.getItem('iptv_movie_favs') || '[]'));
 let seriesFavs = new Set(JSON.parse(localStorage.getItem('iptv_series_favs') || '[]'));
+let mp4Only = localStorage.getItem('iptv_mp4only') === '1';   // Movies filter: OFF by default (all movies shown)
 let hls = null, mpegtsPlayer = null;
 
 function colorFor(id) {
@@ -379,9 +392,15 @@ function renderChannels() {
   const favs = favSet();
   const q = $('search').value.trim().toLowerCase();
   let list = d.items;
-  if (currentGroup === 'fav') list = list.filter(c => favs.has(c.id));
+  if (q) {
+    // Searching looks across everything, not just the open group.
+    list = list.filter(c => c.name.toLowerCase().includes(q));
+  } else if (currentGroup === 'fav') list = list.filter(c => favs.has(c.id));
   else if (currentGroup !== 'all') list = list.filter(c => c.categoryId === currentGroup);
-  if (q) list = list.filter(c => c.name.toLowerCase().includes(q));
+  if (mode === 'movies' && mp4Only) list = list.filter(c => c.ext === 'mp4' || c.ext === 'm4v');
+  $('filterBar').style.display = mode === 'movies' ? 'block' : 'none';
+  $('mp4Toggle').classList.toggle('on', mp4Only);
+  $('mp4Toggle').textContent = mp4Only ? '✓ Playable only (MP4)' : 'Playable only (MP4)';
 
   $('groupTitle').textContent = q ? 'Search results' : groupName;
   $('groupSub').textContent = list.length + ' ' + noun(list.length === 1);
@@ -427,6 +446,11 @@ function renderChannels() {
   });
 }
 $('search').addEventListener('input', renderChannels);
+$('mp4Toggle').addEventListener('click', () => {
+  mp4Only = !mp4Only;
+  localStorage.setItem('iptv_mp4only', mp4Only ? '1' : '0');
+  renderChannels();
+});
 
 /* ---------- EPG (live only) ---------- */
 function parseXmltvTime(s) {
@@ -474,6 +498,7 @@ function stopPlayback() {
   v.removeAttribute('src');
   v.load();
   $('playerMsg').style.display = 'none';
+  $('vlcBar').style.display = 'none';
 }
 function playTs(url) {
   const v = $('video');
@@ -487,20 +512,58 @@ function playTs(url) {
     v.src = url;
   }
 }
+let currentFile = null;   // {url, ext, title} for the VLC hand-off
 function playFile(url, title, ext) {
   stopPlayback();
+  currentFile = { url: url, ext: (ext || '').toLowerCase(), title: title };
   $('playerTitle').textContent = title;
   $('playerNow').innerHTML = '';
   $('playerView').style.display = 'flex';
+  const playable = currentFile.ext === 'mp4' || currentFile.ext === 'm4v';
+  if (!playable) {
+    // Browsers cannot play this format at all — offer VLC right away.
+    $('playerMsg').textContent = 'This one is in ' + (ext || '').toUpperCase() + ' format, which browsers cannot play. The free VLC app plays it:';
+    $('playerMsg').style.display = 'block';
+    $('vlcBar').style.display = 'flex';
+    $('vlcHint').textContent = 'On a phone, "Play in VLC" opens the movie in VLC. On a computer, use "Copy link", then in VLC choose Media → Open Network Stream and paste.';
+    return;
+  }
   const v = $('video');
   v.src = url;
   const p = v.play();
   if (p && p.catch) p.catch(() => { });
   v.addEventListener('error', () => {
-    $('playerMsg').textContent = 'This file is in ' + (ext || '').toUpperCase() + ' format, which browsers cannot play. (MP4 files play fine.)';
+    $('playerMsg').textContent = 'This file would not play in the browser. You can try it in the free VLC app:';
     $('playerMsg').style.display = 'block';
+    $('vlcBar').style.display = 'flex';
+    $('vlcHint').textContent = 'On a phone, "Play in VLC" opens it in VLC. On a computer, use "Copy link", then in VLC choose Media → Open Network Stream and paste.';
   }, { once: true });
 }
+$('vlcBtn').addEventListener('click', () => {
+  if (!currentFile) return;
+  const url = currentFile.url;
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) {
+    // Deep-link straight into the VLC app on Android.
+    const noScheme = url.replace(/^https?:\/\//, '');
+    window.location.href = 'intent://' + noScheme + '#Intent;scheme=http;package=org.videolan.vlc;S.title=' + encodeURIComponent(currentFile.title) + ';end';
+  } else if (/iPhone|iPad|iPod/i.test(ua)) {
+    window.location.href = 'vlc://' + url;
+  } else {
+    copyStreamLink();
+  }
+});
+function copyStreamLink() {
+  if (!currentFile) return;
+  const url = currentFile.url;
+  const done = () => { $('vlcHint').textContent = 'Link copied. Now open VLC → Media → Open Network Stream → paste → Play.'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('Copy this link, then paste it in VLC (Media → Open Network Stream):', url); });
+  } else {
+    window.prompt('Copy this link, then paste it in VLC (Media → Open Network Stream):', url);
+  }
+}
+$('vlcCopy').addEventListener('click', copyStreamLink);
 function openSeries(item) {
   $('grid').style.display = 'none';
   $('status').style.display = 'none';
