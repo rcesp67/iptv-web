@@ -11,6 +11,14 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const PAGE_USER = process.env.PAGE_USER || '';
 const PAGE_PASS = process.env.PAGE_PASS || '';
+// Up to 5 page logins: PAGE_USER/PAGE_PASS plus optional PAGE_USER2..5 / PAGE_PASS2..5.
+// They are all just keys to the same door — everyone sees the same channels.
+const PAGE_USERS = [{ user: PAGE_USER, pass: PAGE_PASS }];
+for (let i = 2; i <= 5; i++) {
+  const u = process.env['PAGE_USER' + i] || '';
+  const p = process.env['PAGE_PASS' + i] || '';
+  if (u && p) PAGE_USERS.push({ user: u, pass: p });
+}
 const XT_SERVER = (process.env.XTREAM_SERVER || '').replace(/\/+$/, '');
 const XT_USER = process.env.XTREAM_USER || '';
 const XT_PASS = process.env.XTREAM_PASS || '';
@@ -105,9 +113,8 @@ const server = http.createServer(async (req, res) => {
     req.on('end', () => {
       let data = {};
       try { data = JSON.parse(body || '{}'); } catch { /* ignore */ }
-      const okUser = crypto.timingSafeEqual(Buffer.from(String(data.user || '').padEnd(64, '\0').slice(0, 64)), Buffer.from(PAGE_USER.padEnd(64, '\0').slice(0, 64)));
-      const okPass = crypto.timingSafeEqual(Buffer.from(String(data.pass || '').padEnd(64, '\0').slice(0, 64)), Buffer.from(PAGE_PASS.padEnd(64, '\0').slice(0, 64)));
-      if (okUser && okPass && data.user === PAGE_USER && data.pass === PAGE_PASS) {
+      const match = PAGE_USERS.some(u => data.user === u.user && data.pass === u.pass);
+      if (match) {
         sendJson(res, 200, { token: makeToken() });
       } else {
         sendJson(res, 401, { error: 'Wrong username or password.' });
